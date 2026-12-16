@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { CartItem, User } from "../types";
 import type { MenuItem, PublicStorefront } from "../types/tenant";
-import { gazouzList, friesImg, type Drink } from "../data";
+import { drinksList, friesImg, type Drink } from "../data";
 import { DEMO_SITE_STATUS } from "../lib/beta";
 import {
   callCreateOrder,
@@ -299,16 +299,10 @@ export function CartDrawer({
                 <span className="text-xl">🍔</span>
                 <h3 className="text-lg font-black uppercase tracking-wider text-white">
                   {step === "cart" && "Your Cart"}
-                  {step === "checkout" &&
-                    (isLiveTenant ? "Guest Checkout" : "Demo Guest Checkout")}
+                  {step === "checkout" && "Guest Checkout"}
                   {step === "whatsapp" &&
                     (isLiveTenant ? "Order Created" : "Send Test via WhatsApp")}
                 </h3>
-                {!isLiveTenant && (
-                  <span className="rounded border border-[#FFB800]/50 bg-[#FFB800]/15 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-widest text-[#FFB800]">
-                    {DEMO_SITE_STATUS.badge}
-                  </span>
-                )}
                 {step === "cart" && items.length > 0 && (
                   <span className="rounded-full bg-[#FFB800] px-2 py-0.5 text-xs font-black text-black">
                     {totals.itemCount}
@@ -453,13 +447,13 @@ export function CartDrawer({
                               <div className="flex items-center gap-2">
                                 <span className="text-xl">🍾</span>
                                 <div>
-                                  <div className="text-xs font-black uppercase text-white">Zid Gazouz Bared?</div>
+                                  <div className="text-xs font-black uppercase text-white">Add Cold Drinks?</div>
                                   <div className="text-[10px] text-white/50">Ice-cold Tunisian sodas · $2.50</div>
                                 </div>
                               </div>
                             </div>
                             <div className="grid grid-cols-2 gap-2">
-                              {gazouzList.map((drink) => (
+                              {drinksList.map((drink) => (
                                 <button
                                   key={drink.id}
                                   type="button"
@@ -531,7 +525,7 @@ export function CartDrawer({
 
                       {!isLiveTenant && (
                         <p className="mt-2 text-[11px] leading-snug text-white/55">
-                          <span className="font-bold text-[#FFB800]">Demo:</span> WhatsApp orders are test orders only, not real restaurant orders.
+                          WhatsApp orders are test orders only, not real restaurant orders.
                         </p>
                       )}
 
@@ -694,7 +688,7 @@ export function CartDrawer({
                       className="rounded-xl border border-[#FFB800]/35 bg-[#FFB800]/10 p-3 text-[11px] leading-relaxed text-white/85"
                     >
                       <div className="font-bold uppercase tracking-wider text-[#FFB800]">
-                        Demo Test Order (WhatsApp)
+                        WhatsApp Test Order
                       </div>
                       <p className="mt-1">{DEMO_SITE_STATUS.checkoutNotice}</p>
                     </div>
@@ -739,7 +733,7 @@ export function CartDrawer({
                       role="note"
                       className="rounded-xl border border-[#FFB800]/40 bg-[#FFB800]/10 p-3 text-xs leading-relaxed text-white/90"
                     >
-                      <span className="font-black uppercase tracking-wider text-[#FFB800]">Demo Notice: </span>
+                      <span className="font-black uppercase tracking-wider text-[#FFB800]">Notice: </span>
                       {DEMO_SITE_STATUS.checkoutNotice}
                     </div>
                   )}
@@ -762,7 +756,7 @@ export function CartDrawer({
                           ? "WhatsApp was opened with your order details. The restaurant will confirm once reviewed."
                           : "Your order is saved as Pending Restaurant Confirmation. Tap below to send it via WhatsApp."
                         : whatsappOpened
-                        ? "WhatsApp has been opened with your test message. This demo does not store or submit real restaurant orders."
+                        ? "WhatsApp has been opened with your test message. Test orders are not stored or submitted as real restaurant orders."
                         : "Your test order has NOT been sent yet. Tap Send Test Order on WhatsApp below to preview or send the test message."}
                     </p>
                   </div>

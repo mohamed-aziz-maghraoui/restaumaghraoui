@@ -245,7 +245,7 @@ function DashboardShell({
               to="/"
               className="rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-bold uppercase tracking-wider text-white/80 hover:border-[#FFB800]/50 hover:text-white"
             >
-              Demo Home
+              Home
             </Link>
           </div>
         </div>

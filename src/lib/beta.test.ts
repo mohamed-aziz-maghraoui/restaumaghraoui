@@ -13,15 +13,17 @@ import { buildWhatsAppOrderUrl, getWhatsAppConfigStatus } from "./order.ts";
 
 const SRC_ROOT = resolve(process.cwd(), "src");
 
-test("DEMO_SITE_STATUS and BETA_AUTH_STATUS label public demo and clearLegacyAuthStorage removes legacy keys only", () => {
+test("DEMO_SITE_STATUS and BETA_AUTH_STATUS guard test-only behavior without visible Demo labels", () => {
   assert.equal(DEMO_SITE_STATUS.isDemo, true);
-  assert.equal(DEMO_SITE_STATUS.badge, "DEMO");
-  assert.match(DEMO_SITE_STATUS.bannerMessage, /DEMO/i);
-  assert.match(DEMO_SITE_STATUS.bannerMessage, /test orders/i);
-  assert.match(DEMO_SITE_STATUS.bannerMessage, /not real restaurant orders/i);
+  assert.equal("badge" in DEMO_SITE_STATUS, false);
+  assert.equal("bannerMessage" in DEMO_SITE_STATUS, false);
+  assert.doesNotMatch(DEMO_SITE_STATUS.checkoutNotice, /\bDEMO\b/i);
+  assert.match(DEMO_SITE_STATUS.checkoutNotice, /test orders/i);
+  assert.match(DEMO_SITE_STATUS.checkoutNotice, /not real restaurant orders/i);
 
   assert.equal(BETA_AUTH_STATUS.enabled, false);
-  assert.match(BETA_AUTH_STATUS.message, /disabled in this public Demo/i);
+  assert.doesNotMatch(BETA_AUTH_STATUS.message, /\bDemo\b/i);
+  assert.match(BETA_AUTH_STATUS.message, /disabled here/i);
 
   const backing = new Map<string, string>([
     ["maghraoui_users", JSON.stringify([{ email: "test@example.com", password: "secret" }])],
@@ -50,7 +52,8 @@ test("AuthModal and App contain no hardcoded demo credentials or localStorage us
   assert.doesNotMatch(authModalSrc, /password123|snoop@maghraoui\.com|DEFAULT_USERS/);
   assert.doesNotMatch(authModalSrc, /localStorage\.setItem/);
   assert.doesNotMatch(authModalSrc, /onSuccess/);
-  assert.match(authModalSrc, /BETA_AUTH_STATUS/);
+  assert.doesNotMatch(authModalSrc, /BETA_AUTH_STATUS\.badge/);
+  assert.match(authModalSrc, /signInWithGoogle/);
 
   assert.doesNotMatch(appSrc, /getStoredUser|saveStoredUser|handleAuthSuccess/);
   assert.match(appSrc, /clearLegacyAuthStorage/);
@@ -97,14 +100,16 @@ test("CartDrawer reads WhatsApp number exclusively from VITE_WHATSAPP_NUMBER and
   assert.doesNotMatch(drawerSrc, /Order Confirmed!|Order Received!/);
 });
 
-test("Sections renders public DEMO banner, disables Contact form, and Hero removes placeholder social links", () => {
+test("Sections omits removed public DEMO banner, disables Contact form, and Hero removes placeholder social links", () => {
   assert.equal(BETA_CONTACT_STATUS.enabled, false);
   assert.equal(BETA_CONTACT_STATUS.canSubmit, false);
 
   const sectionsSrc = readFileSync(resolve(SRC_ROOT, "components/Sections.tsx"), "utf8");
+  const betaSrc = readFileSync(resolve(SRC_ROOT, "lib/beta.ts"), "utf8");
   const heroSrc = readFileSync(resolve(SRC_ROOT, "components/Hero.tsx"), "utf8");
 
-  assert.match(sectionsSrc, /DEMO_SITE_STATUS/);
+  assert.doesNotMatch(betaSrc, /This website is a public DEMO/);
+  assert.doesNotMatch(sectionsSrc, /aria-label="Demo site notice"/);
   assert.match(sectionsSrc, /BETA_CONTACT_STATUS/);
   assert.doesNotMatch(sectionsSrc, /Message sent — thank you/);
   assert.doesNotMatch(sectionsSrc, /setSent\(true\)/);

@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import logo from "../assets/images/logo.png";
-import { BETA_AUTH_STATUS } from "../lib/beta";
 import { getSafeFirebaseErrorMessage } from "../lib/firebase/client";
 import { useAuth } from "../hooks/useAuth";
 
@@ -76,9 +75,6 @@ export function AuthModal({
                 <h2 className="text-xl font-black uppercase tracking-wider text-white">
                   Maghraoui <span className="text-[#FFB800]">Restau</span>
                 </h2>
-                <span className="rounded border border-[#FFB800]/40 bg-[#FFB800]/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-[#FFB800]">
-                  {BETA_AUTH_STATUS.badge}
-                </span>
               </div>
             </div>
 

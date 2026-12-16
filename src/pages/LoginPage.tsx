@@ -249,7 +249,7 @@ export function LoginPage() {
             to="/"
             className="font-semibold text-[#FFB800] transition hover:text-white"
           >
-            ← Back to Demo Storefront
+            ← Back to Storefront
           </Link>
           <Link
             to="/r/maghraoui-restau"

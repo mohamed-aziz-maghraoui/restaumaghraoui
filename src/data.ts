@@ -121,7 +121,7 @@ export const burgers: Burger[] = [
   },
 ];
 
-export const gazouzList: Drink[] = [
+export const drinksList: Drink[] = [
   {
     id: 101,
     name: "Boga Cidre",

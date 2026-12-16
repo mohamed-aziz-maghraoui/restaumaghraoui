@@ -227,6 +227,62 @@ test("Cloud Functions emulator: App Check enforcement, tenant isolation, invitat
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
     });
+    await restRef.collection("menuItems").doc("cross-tenant-spoof").set({
+        id: "cross-tenant-spoof",
+        restaurantId: "other-rest",
+        categoryId: "burgers",
+        name: "Spoofed Tenant Burger",
+        tagline: "",
+        description: "",
+        price: 1,
+        imageUrl: "",
+        isAvailable: true,
+        isFeaturedInHero: false,
+        isUpsell: false,
+        sortOrder: 4,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+    });
+    // Seed second restaurant to verify cross-tenant item ordering is rejected
+    const otherRef = adminDb.collection("restaurants").doc("other-rest");
+    await otherRef.set({
+        id: "other-rest",
+        slug: "other-rest",
+        name: "Other Restaurant",
+        isPublished: true,
+        isDemo: false,
+        status: "active",
+        ownerCount: 1,
+        deliveryConfig: { enabled: true, fee: 2, freeThreshold: 20 },
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+    });
+    await otherRef.collection("menuCategories").doc("other-cat").set({
+        id: "other-cat",
+        restaurantId: "other-rest",
+        name: "Other",
+        navLabel: "Other",
+        sortOrder: 1,
+        isActive: true,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+    });
+    await otherRef.collection("menuItems").doc("other-item-1").set({
+        id: "other-item-1",
+        restaurantId: "other-rest",
+        categoryId: "other-cat",
+        name: "Other Smash",
+        tagline: "",
+        description: "",
+        price: 10,
+        imageUrl: "",
+        isAvailable: true,
+        isFeaturedInHero: false,
+        isUpsell: false,
+        sortOrder: 1,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+    });
     // 2. Last-owner protection blocks removing OR demoting final owner
     const selfRemove = await callCallable("removeTenantMember", { restaurantId: "tunis-smash", memberUid: "owner-1" }, owner1Token);
     assert.equal(selfRemove.ok, false);
@@ -263,7 +319,7 @@ test("Cloud Functions emulator: App Check enforcement, tenant isolation, invitat
     }, undefined, { skipAppCheck: true });
     assert.equal(missingAppCheck.ok, false);
     assert.equal(missingAppCheck.errorCode, "UNAUTHENTICATED");
-    // 5. Invalid guest orders rejected (inactive category, unavailable item, missing item, invalid qty/customer, demo tenant)
+    // 5. Invalid & cross-tenant guest orders rejected (inactive category, unavailable item, missing item, cross-tenant item/spoof, invalid qty/customer, demo tenant)
     for (const invalidPayload of [
         {
             restaurantId: "tunis-smash",
@@ -278,6 +334,16 @@ test("Cloud Functions emulator: App Check enforcement, tenant isolation, invitat
         {
             restaurantId: "tunis-smash",
             items: [{ itemId: "does-not-exist", quantity: 1 }],
+            customer: { name: "Ali Ben", phone: "+216 22 000 111", address: "12 Avenue Habib" },
+        },
+        {
+            restaurantId: "tunis-smash",
+            items: [{ itemId: "other-item-1", quantity: 1 }],
+            customer: { name: "Ali Ben", phone: "+216 22 000 111", address: "12 Avenue Habib" },
+        },
+        {
+            restaurantId: "tunis-smash",
+            items: [{ itemId: "cross-tenant-spoof", quantity: 1 }],
             customer: { name: "Ali Ben", phone: "+216 22 000 111", address: "12 Avenue Habib" },
         },
         {
@@ -299,6 +365,11 @@ test("Cloud Functions emulator: App Check enforcement, tenant isolation, invitat
         const res = await callCallable("createOrder", invalidPayload);
         assert.equal(res.ok, false, `Expected invalid order to fail: ${JSON.stringify(invalidPayload)}`);
     }
+    // Rejected requests must not leave partial orders or rate-limit documents
+    const ordersBeforeValid = await restRef.collection("orders").get();
+    assert.equal(ordersBeforeValid.size, 0);
+    const rateLimitsBeforeValid = await adminDb.collection("rateLimits").get();
+    assert.equal(rateLimitsBeforeValid.size, 0);
     // Authoritative order succeeds & calculates totals server-side
     const goodOrder = await callCallable("createOrder", {
         restaurantId: "tunis-smash",
@@ -311,6 +382,30 @@ test("Cloud Functions emulator: App Check enforcement, tenant isolation, invitat
     assert.equal(goodOrder.result?.total, 26.5);
     assert.ok(String(goodOrder.result?.whatsappUrl).startsWith("https://wa.me/21622123456?text="));
     const orderId = String(goodOrder.result?.orderId);
+    const persistedOrder = await restRef.collection("orders").doc(orderId).get();
+    assert.equal(persistedOrder.exists, true);
+    assert.equal(persistedOrder.data()?.total, 26.5);
+    assert.equal(persistedOrder.data()?.status, "pending_whatsapp");
+    // Rate limit enforcement: 5 orders succeed for an isolated caller bucket, 6th fails with RESOURCE_EXHAUSTED
+    const rateUserToken = await ensureUserAndToken({
+        uid: "rate-customer-1",
+        email: "rate-customer@rest.test",
+    });
+    for (let i = 1; i <= 5; i++) {
+        const okRes = await callCallable("createOrder", {
+            restaurantId: "tunis-smash",
+            items: [{ itemId: "smash-1", quantity: 1 }],
+            customer: { name: "Rate Tester", phone: "+216 22 111 222", address: "99 Rue Carthage" },
+        }, rateUserToken);
+        assert.equal(okRes.ok, true, `Order attempt ${i}/5 should succeed`);
+    }
+    const rateLimitedRes = await callCallable("createOrder", {
+        restaurantId: "tunis-smash",
+        items: [{ itemId: "smash-1", quantity: 1 }],
+        customer: { name: "Rate Tester", phone: "+216 22 111 222", address: "99 Rue Carthage" },
+    }, rateUserToken);
+    assert.equal(rateLimitedRes.ok, false);
+    assert.equal(rateLimitedRes.errorCode, "RESOURCE_EXHAUSTED");
     // 6. Order status transition matrix & outsider block
     const outsiderOrderUpdate = await callCallable("updateOrderStatus", { restaurantId: "tunis-smash", orderId, status: "confirmed" }, outsiderToken);
     assert.equal(outsiderOrderUpdate.ok, false);

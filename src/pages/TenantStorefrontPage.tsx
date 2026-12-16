@@ -42,7 +42,7 @@ function TenantStorefrontContent() {
               to="/"
               className="rounded-full bg-[#FFB800] px-5 py-2.5 text-xs font-black uppercase tracking-wider text-black transition hover:bg-white"
             >
-              Open Default Demo Storefront
+              Open Default Storefront
             </Link>
             {status === "error" && (
               <button

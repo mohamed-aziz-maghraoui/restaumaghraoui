@@ -1,4 +1,4 @@
-import { burgers, gazouzList, sidesList, friesImg } from "../../data";
+import { burgers, drinksList, sidesList, friesImg } from "../../data";
 import { DEFAULT_RESTAURANT_NAME, DELIVERY_FEE, FREE_DELIVERY_THRESHOLD } from "../order";
 import type { TenantSnapshot } from "./tenantRepository";
 import logo from "../../assets/images/logo.png";
@@ -17,7 +17,7 @@ export function buildDemoTenantSnapshot(slug = "maghraoui-restau"): TenantSnapsh
       slug,
       name: DEFAULT_RESTAURANT_NAME,
       heroTitle: "BIGBURGER",
-      subtitle: "Public Demo Storefront",
+      subtitle: "",
       isPublished: true,
       isDemo: true,
       status: "active",
@@ -83,12 +83,12 @@ export function buildDemoTenantSnapshot(slug = "maghraoui-restau"): TenantSnapsh
         updatedAt: now,
       },
       {
-        id: "gazouz",
+        id: "drinks",
         restaurantId,
-        name: "Gazouz",
-        navLabel: "Gazouz",
+        name: "Drinks",
+        navLabel: "Drinks",
         kicker: "Ice-Cold Refreshment 🇹🇳",
-        title: "Gazouz Bared",
+        title: "Cold Drinks",
         sortOrder: 3,
         isActive: true,
         createdAt: now,
@@ -153,10 +153,10 @@ export function buildDemoTenantSnapshot(slug = "maghraoui-restau"): TenantSnapsh
         createdAt: now,
         updatedAt: now,
       },
-      ...gazouzList.map((d, idx) => ({
+      ...drinksList.map((d, idx) => ({
         id: `drink-${d.id}`,
         restaurantId,
-        categoryId: "gazouz",
+        categoryId: "drinks",
         name: d.name,
         tagline: d.tagline,
         description: d.desc,

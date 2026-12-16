@@ -11,7 +11,7 @@ import {
 } from "framer-motion";
 import { friesImg } from "../data";
 import type { Cutout } from "../lib/cutout";
-import { BETA_AUTH_STATUS, BETA_CONTACT_STATUS, DEMO_SITE_STATUS } from "../lib/beta";
+import { BETA_CONTACT_STATUS } from "../lib/beta";
 import { formatCurrency } from "../lib/order";
 import type { User } from "../types";
 import type {
@@ -101,22 +101,6 @@ export function Navbar({
         solid || open ? "bg-black/85 backdrop-blur-md" : "bg-transparent"
       }`}
     >
-      {/* Public Demo Notice Bar (strictly shown for Demo storefronts only) */}
-      {storefront.isDemo && (
-        <div
-          role="note"
-          aria-label="Demo site notice"
-          className="border-b border-[#FFB800]/30 bg-zinc-950/95 px-3 py-1.5 text-center backdrop-blur-md"
-        >
-          <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[10px] leading-snug text-white/85 sm:text-xs">
-            <span className="rounded border border-[#FFB800]/50 bg-[#FFB800]/15 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-widest text-[#FFB800]">
-              {DEMO_SITE_STATUS.badge}
-            </span>
-            <span>{DEMO_SITE_STATUS.bannerMessage}</span>
-          </div>
-        </div>
-      )}
-
       <div className="mx-auto flex max-w-[1500px] items-center justify-between px-5 py-3 md:px-8">
         <button onClick={() => scrollToId("home")} className="group flex items-center gap-2.5">
           {storefront.branding.logoUrl || storefront.isDemo ? (
@@ -137,11 +121,6 @@ export function Navbar({
               <span className="text-xs font-black uppercase tracking-wider text-white transition-colors group-hover:text-[#FFB800]">
                 {brandPrimary}
               </span>
-              {storefront.isDemo && (
-                <span className="rounded border border-[#FFB800]/40 bg-[#FFB800]/10 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-widest text-[#FFB800]">
-                  {BETA_AUTH_STATUS.badge}
-                </span>
-              )}
             </div>
             {brandSecondary && (
               <span className="-mt-0.5 text-[9px] font-semibold uppercase tracking-[0.22em] text-[#FFB800]">
@@ -633,6 +612,7 @@ export function Menu({
 
           const isPrimary = catIndex === 0;
           const isDrinkCategory =
+            category.id.toLowerCase().includes("drink") ||
             category.id.toLowerCase().includes("gazouz") ||
             category.name.toLowerCase().includes("drink") ||
             category.name.toLowerCase().includes("beverage");
@@ -939,9 +919,7 @@ export function Contact({ storefront }: { storefront: PublicStorefront }) {
             © {new Date().getFullYear()} {storefront.name}. All rights reserved.
           </span>
           <span>
-            {storefront.isDemo
-              ? "Public Demo · Test WhatsApp Ordering Only"
-              : "Online Ordering Storefront"}
+            Online Ordering Storefront
           </span>
         </div>
       </div>

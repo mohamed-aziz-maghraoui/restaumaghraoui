@@ -5,29 +5,24 @@ export const LEGACY_AUTH_STORAGE_KEYS = [
 
 export const DEMO_SITE_STATUS = {
   isDemo: true,
-  badge: "DEMO",
-  bannerTitle: "Public Demo",
-  bannerMessage:
-    "This website is a public DEMO. All WhatsApp orders are test orders and are not real restaurant orders.",
   checkoutNotice:
-    "DEMO ONLY: All WhatsApp orders are test orders, not real restaurant orders. Orders are not stored or received.",
+    "All WhatsApp orders are test orders, not real restaurant orders. Orders are not stored or received.",
 } as const;
 
 export const BETA_AUTH_STATUS = {
   enabled: false,
-  badge: DEMO_SITE_STATUS.badge,
-  title: "Accounts Unavailable in Demo",
+  title: "Accounts Unavailable",
   message:
-    "Sign in and account registration are disabled in this public Demo. You can test the order flow using Guest Checkout.",
+    "Sign in and account registration are disabled here. You can test the order flow using Guest Checkout.",
 } as const;
 
 export const BETA_CONTACT_STATUS = {
   enabled: false,
   canSubmit: false,
-  title: "Contact Form Unavailable in Demo",
+  title: "Contact Form Unavailable",
   message:
-    "Direct contact messaging is disabled in this public Demo because no backend is connected. To test ordering, use the Cart & WhatsApp test checkout.",
-  buttonLabel: "Messaging Disabled in Demo",
+    "Direct contact messaging is disabled here because no backend is connected. To test ordering, use the Cart & WhatsApp checkout.",
+  buttonLabel: "Messaging Disabled",
 } as const;
 
 export function clearLegacyAuthStorage(

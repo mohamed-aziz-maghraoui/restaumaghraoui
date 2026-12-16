@@ -238,7 +238,9 @@ export function StorefrontView({
           ...(cutUrl ? { cutUrl } : {}),
           image: resolvedImage || item.imageUrl,
           quantity: 1,
-          isDrink: item.categoryId.toLowerCase().includes("gazouz"),
+          isDrink:
+            item.categoryId.toLowerCase().includes("drink") ||
+            item.categoryId.toLowerCase().includes("gazouz"),
           isSide: item.categoryId.toLowerCase().includes("side"),
           isCombo: item.isUpsell && item.id === COMBO_ITEM_ID,
         },
@@ -441,7 +443,7 @@ export function StorefrontView({
               showToast(
                 live
                   ? `Order ${orderId} saved (Pending Restaurant Confirmation).`
-                  : `Test order ${orderId} prepared — demo only, not a real order.`,
+                  : `Test order ${orderId} prepared — not a real order.`,
                 "📲"
               );
             }}
@@ -464,7 +466,7 @@ export function StorefrontView({
 
           {source === "demo_fallback" && storefront.slug !== "maghraoui-restau" && (
             <div className="border-t border-white/10 bg-zinc-950 px-6 py-3 text-center text-[11px] text-white/55">
-              Tenant Demo Route:{" "}
+              Storefront Route:{" "}
               <span className="font-semibold text-[#FFB800]">/r/{storefront.slug}</span>
             </div>
           )}

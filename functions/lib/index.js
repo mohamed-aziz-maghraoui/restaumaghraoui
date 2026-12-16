@@ -70,14 +70,13 @@ async function assertTenantRoleInTx(tx, authContext, restaurantId, allowedRoles)
     }
     return { uid: authContext.uid, isPlatform: false, restaurantData };
 }
-function generateOrderRef(prefix = "MR") {
+function generateOrderRef(prefix = "MR", randomToken = randomBytes(4).toString("hex").toUpperCase()) {
     const safePrefix = /^[A-Z0-9]{2,6}$/.test(prefix) ? prefix : "MR";
     const now = new Date();
     const yy = String(now.getUTCFullYear()).slice(-2);
     const mm = String(now.getUTCMonth() + 1).padStart(2, "0");
     const dd = String(now.getUTCDate()).padStart(2, "0");
-    const token = randomBytes(4).toString("hex").toUpperCase();
-    return `${safePrefix}-${yy}${mm}${dd}-${token}`;
+    return `${safePrefix}-${yy}${mm}${dd}-${randomToken}`;
 }
 function resolveRateLimitSubject(request, customerPhone) {
     if (request.auth?.uid) {
@@ -511,12 +510,16 @@ export const createOrder = onCall({ region: REGION, enforceAppCheck: true }, asy
         .slice(0, 32);
     const restaurantRef = db.collection("restaurants").doc(restaurantId);
     const rateLimitRef = db.collection("rateLimits").doc(bucketId);
+    // Pre-generate document ref and random order-ref suffix outside the transaction so retries are idempotent
     const orderRefDoc = restaurantRef.collection("orders").doc();
+    const orderRefRandomToken = randomBytes(4).toString("hex").toUpperCase();
     const txOutcome = await db.runTransaction(async (tx) => {
         const nowMs = Date.now();
-        const [restSnap, rateSnap] = await Promise.all([
+        // READ PHASE 1: Read restaurant, rate-limit bucket, and requested menu items before any write
+        const [restSnap, rateSnap, ...itemSnaps] = await Promise.all([
             tx.get(restaurantRef),
             tx.get(rateLimitRef),
+            ...uniqueIds.map((id) => tx.get(restaurantRef.collection("menuItems").doc(id))),
         ]);
         if (!restSnap.exists) {
             return {
@@ -558,19 +561,14 @@ export const createOrder = onCall({ region: REGION, enforceAppCheck: true }, asy
                 message: "Too many order requests. Please wait a few minutes and try again.",
             };
         }
-        // Always persist the rate-limit increment once a published active restaurant is targeted
-        tx.set(rateLimitRef, {
-            count: rateDecision.nextCount,
-            windowStart: Timestamp.fromMillis(rateDecision.nextWindowStartMs),
-            expireAt: Timestamp.fromMillis(nowMs + RATE_LIMIT_TTL_MS),
-            updatedAt: FieldValue.serverTimestamp(),
-        });
-        const itemSnaps = await Promise.all(uniqueIds.map((id) => tx.get(restaurantRef.collection("menuItems").doc(id))));
         const catalogMap = new Map();
         const categoryIds = new Set();
         for (const snap of itemSnaps) {
             if (snap.exists) {
                 const d = snap.data();
+                if (typeof d.restaurantId === "string" && d.restaurantId !== restaurantId) {
+                    continue;
+                }
                 const categoryId = String(d.categoryId ?? "");
                 if (isValidId(categoryId)) {
                     categoryIds.add(categoryId);
@@ -584,10 +582,17 @@ export const createOrder = onCall({ region: REGION, enforceAppCheck: true }, asy
                 });
             }
         }
+        // READ PHASE 2: Read all referenced categories before performing any transaction writes
         const categorySnaps = await Promise.all(Array.from(categoryIds).map((catId) => tx.get(restaurantRef.collection("menuCategories").doc(catId))));
         const activeCategoryIds = new Set();
         for (const catSnap of categorySnaps) {
-            if (catSnap.exists && catSnap.data()?.isActive === true) {
+            if (!catSnap.exists)
+                continue;
+            const catData = catSnap.data();
+            if (typeof catData.restaurantId === "string" && catData.restaurantId !== restaurantId) {
+                continue;
+            }
+            if (catData.isActive === true) {
                 activeCategoryIds.add(catSnap.id);
             }
         }
@@ -610,7 +615,14 @@ export const createOrder = onCall({ region: REGION, enforceAppCheck: true }, asy
         const orderRefPrefix = typeof restData.ordering?.orderRefPrefix === "string"
             ? restData.ordering.orderRefPrefix
             : "MR";
-        const orderRefCode = generateOrderRef(orderRefPrefix);
+        const orderRefCode = generateOrderRef(orderRefPrefix, orderRefRandomToken);
+        // WRITE PHASE: Executed strictly after all reads and validations succeed so rejected requests leave zero partial orders or corrupted rate-limit state
+        tx.set(rateLimitRef, {
+            count: rateDecision.nextCount,
+            windowStart: Timestamp.fromMillis(rateDecision.nextWindowStartMs),
+            expireAt: Timestamp.fromMillis(nowMs + RATE_LIMIT_TTL_MS),
+            updatedAt: FieldValue.serverTimestamp(),
+        });
         tx.set(orderRefDoc, {
             id: orderRefDoc.id,
             restaurantId,

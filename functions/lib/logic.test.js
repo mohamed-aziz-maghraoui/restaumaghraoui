@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { assertLastOwnerProtected, buildLiveWhatsAppOrderUrl, calculateServerOrderTotals, evaluateRateLimitWindow, formatLiveWhatsAppOrderMessage, isValidEmail, isValidOrderStatusTransition, validateCustomerInput, } from "./logic.js";
 test("calculateServerOrderTotals uses authoritative catalog prices and rejects unavailable or inactive-category items", () => {
     const catalog = new Map([
@@ -111,4 +113,19 @@ test("validateCustomerInput, isValidEmail, and live WhatsApp builder enforce str
     const url = buildLiveWhatsAppOrderUrl("21622123456", message);
     assert.ok(url?.startsWith("https://wa.me/21622123456?text="));
     assert.equal(buildLiveWhatsAppOrderUrl("0612345678", message), null);
+});
+test("createOrder Firestore transaction performs all tx.get reads before any transaction writes", () => {
+    const indexSrc = readFileSync(resolve(process.cwd(), "src/index.ts"), "utf8");
+    const createOrderStart = indexSrc.indexOf("export const createOrder = onCall(");
+    assert.ok(createOrderStart >= 0, "createOrder export must exist");
+    const createOrderSection = indexSrc.slice(createOrderStart, indexSrc.indexOf("export const updateOrderStatus"));
+    const lastReadIdx = createOrderSection.lastIndexOf("tx.get(");
+    const firstSetIdx = createOrderSection.indexOf("tx.set(");
+    const firstUpdateIdx = createOrderSection.indexOf("tx.update(");
+    const firstDeleteIdx = createOrderSection.indexOf("tx.delete(");
+    const writeIndices = [firstSetIdx, firstUpdateIdx, firstDeleteIdx].filter((i) => i >= 0);
+    assert.ok(lastReadIdx >= 0, "createOrder must execute transaction reads");
+    assert.ok(writeIndices.length > 0, "createOrder must execute transaction writes");
+    const earliestWriteIdx = Math.min(...writeIndices);
+    assert.ok(lastReadIdx < earliestWriteIdx, `All tx.get() calls (${lastReadIdx}) must precede any transaction write (${earliestWriteIdx})`);
 });
